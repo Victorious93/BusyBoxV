@@ -1,0 +1,102 @@
+name: fleet-build
+
+# Victorious fleet build: static, full-applet BusyBox for Android (arm64-v8a, armeabi-v7a, x86_64).
+# Compiler: zig cc (bundles musl). See victorious/build.sh.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ZIG_VERSION: "0.17.1"
+
+jobs:
+  build:
+    name: build ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            binutils: binutils-aarch64-linux-gnu
+            qemu: qemu-aarch64
+          - abi: armeabi-v7a
+            binutils: binutils-arm-linux-gnueabihf
+            qemu: qemu-arm
+          - abi: x86_64
+            binutils: binutils
+            qemu: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bzip2 make file qemu-user ${{ matrix.binutils }}
+
+      - name: Install zig
+        run: |
+          set -eu
+          curl -fsSL --retry 3 -o zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
+          mkdir -p "$HOME/zig"
+          tar -xJf zig.tar.xz -C "$HOME/zig" --strip-components=1
+          echo "$HOME/zig" >> "$GITHUB_PATH"
+          "$HOME/zig/zig" version
+
+      - name: Build static busybox
+        run: victorious/build.sh "${{ matrix.abi }}"
+
+      - name: Smoke test
+        run: |
+          set -eu
+          bin="out/${{ matrix.abi }}/busybox-stripped"
+          file "$bin"
+          file "$bin" | grep -q 'statically linked'
+          run() { if [ -n "${{ matrix.qemu }}" ]; then ${{ matrix.qemu }} "$bin" "$@"; else "$bin" "$@"; fi; }
+          run --list > applets.txt
+          count=$(wc -l < applets.txt)
+          echo "applet count: $count"
+          [ "$count" -ge 300 ]
+          for a in nc telnet telnetd httpd tftp ftpd ifconfig ip route arp ping traceroute wget nslookup netstat; do
+            grep -qx "$a" applets.txt || { echo "missing applet: $a"; exit 1; }
+          done
+          run echo "hello from ${{ matrix.abi }}"
+
+      - name: Package and checksum
+        run: |
+          set -eu
+          abi="${{ matrix.abi }}"
+          mkdir -p "dist/$abi"
+          cp "out/$abi/busybox-stripped" "dist/$abi/busybox"
+          cp applets.txt "dist/$abi/applets.txt"
+          cp "out/$abi/.config" "dist/$abi/busybox.config"
+          ( cd "dist/$abi" && sha256sum busybox applets.txt busybox.config > SHA256SUMS && cat SHA256SUMS && ls -l busybox )
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busybox-${{ matrix.abi }}
+          path: dist/${{ matrix.abi }}/
+          if-no-files-found: error
+
+  checksums:
+    name: combined checksums
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+      - name: Combine SHA-256
+        run: |
+          cd all
+          sha256sum */busybox | tee SHA256SUMS-all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busybox-sha256sums
+          path: all/SHA256SUMS-all
