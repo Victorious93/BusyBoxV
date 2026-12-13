@@ -19,8 +19,9 @@ these binaries, you must also offer the matching source, which is this repo at t
   static linking and the network and pentest tools: nc, telnet, telnetd, httpd, tftp, tftpd, ftpd,
   ftpget, ftpput, ifconfig, ip, route, arp, arping, ping, ping6, traceroute, traceroute6, wget (with HTTPS),
   nslookup, netstat, whois, ntpd, tcpsvd, udpsvd, dnsd and more. `tc` is off because it does not
-  build with newer Linux headers.
-- `.github/workflows/fleet-build.yml`: CI that cross-builds static binaries (musl) for
+  build with newer Linux headers. rpm and rpm2cpio are off because upstream rpm.c does not
+  build for arm64 right now (a commented-out field is still used).
+- `.github/workflows/fleet-build.yml`: CI that cross-builds static binaries with zig cc (musl) for
   arm64-v8a, armeabi-v7a and x86_64, runs `busybox --list` on each (ARM runs under qemu-user),
   checks the key applets exist, then uploads the binary and SHA-256 checksums as artifacts.
 
@@ -29,7 +30,7 @@ these binaries, you must also offer the matching source, which is this repo at t
 ```sh
 cp victorious/fleet_defconfig .config
 yes "" | make oldconfig
-make -j"$(nproc)" CROSS_COMPILE=aarch64-linux-musl-   # use a musl cross toolchain
+victorious/build.sh arm64-v8a   # or armeabi-v7a, x86_64. Needs zig and the target binutils.
 ```
 
 ## How the fleet uses it
