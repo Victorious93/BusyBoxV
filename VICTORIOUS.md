@@ -36,8 +36,17 @@ victorious/build.sh arm64-v8a   # or armeabi-v7a, x86_64. Needs zig and the targ
 ## How the fleet uses it
 
 - Apps like VictorDrax bundle the per-ABI `busybox` from the CI artifacts and check its SHA-256.
-- A fleet root module (Magisk or KernelSU) can ship the same binary and link the applets.
+- The optional root module in `module/` (Magisk, KernelSU or APatch) ships the same binary and links the applets the phone lacks.
 - Fleet apps stay standalone. BusyBoxV is an optional add-on, never a hard requirement.
+
+## Optional root module (Magisk, KernelSU, APatch)
+
+`module/` builds an optional flashable zip that installs this BusyBox systemlessly on a rooted
+phone and links only the applets the phone does not already have (it never hides toybox tools
+and never links `sh`, `su`, `init`, `login` or the power commands). CI job `root-module` in
+`fleet-build.yml` builds it from the three per-ABI binaries, checks its layout, runs host tests
+of the installer script, and uploads it as the `busyboxv-root-module` artifact. Nothing is
+published as a release. No fleet app needs it. Details: [module/README.md](module/README.md).
 
 ## Keeping up with upstream
 

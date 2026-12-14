@@ -1,0 +1,6 @@
+id=busyboxv
+name=BusyBoxV (systemless BusyBox)
+version=1.39.0-v1
+versionCode=1
+author=Victorious
+description=Optional. Installs the Victorious BusyBoxV static BusyBox systemlessly and links only the applets your phone does not already have. Works with Magisk, KernelSU and APatch. No fleet app needs it. GPLv2, source: github.com/Victorious93/BusyBoxV

@@ -100,3 +100,45 @@ jobs:
         with:
           name: busybox-sha256sums
           path: all/SHA256SUMS-all
+
+  root-module:
+    name: root module zip (Magisk / KernelSU / APatch)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: busybox-*
+          path: art
+
+      - name: Shellcheck module scripts
+        run: |
+          shellcheck --version
+          shellcheck -s sh \
+            module/customize.sh \
+            module/uninstall.sh \
+            module/build.sh \
+            module/verify-zip.sh \
+            module/tests/run-tests.sh \
+            module/META-INF/com/google/android/update-binary
+
+      - name: Build module zip
+        run: |
+          set -eu
+          chmod +x art/*/busybox
+          module/build.sh art build/root-module
+
+      - name: Verify zip layout
+        run: module/verify-zip.sh build/root-module/busyboxv-root-module-*.zip
+
+      - name: Host-test the installer script
+        run: module/tests/run-tests.sh build/root-module/busyboxv-root-module-*.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busyboxv-root-module
+          path: build/root-module/busyboxv-root-module-*.zip
+          if-no-files-found: error
