@@ -4,7 +4,7 @@ BusyBoxV is Victorious's shared copy of BusyBox for the whole fleet. It builds o
 static BusyBox with the full list of network and pentest tools, so every fleet app can use the
 same binary.
 
-Credit: this is by Victorious (Don Victor, Team Victorious). BusyBox itself is made by the
+Credit: this is by Victorious (Team Victorious). BusyBox itself is made by the
 BusyBox project and its many contributors, see https://busybox.net. This repo follows upstream
 `git://git.busybox.net/busybox` and adds only files in `victorious/` and `.github/workflows/`.
 
